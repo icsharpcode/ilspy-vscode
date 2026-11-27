@@ -12,6 +12,7 @@ using ICSharpCode.Decompiler.TypeSystem;
 using ICSharpCode.ILSpyX;
 using ILSpyX.Backend.Application;
 using ILSpyX.Backend.Model;
+using ILSpyX.Backend.TreeProviders;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -240,6 +241,104 @@ public class DecompilerBackend(
         }
 
         return positions;
+    }
+
+    /// <summary>
+    /// Resolves the symbol referenced at the given zero-based line/character position within the
+    /// decompiled code of the given node to a tree node that can be decompiled.
+    /// Returns null when the position does not reference a type or member declaration
+    /// (e.g. whitespace, comments, keywords, or the node's own declaration).
+    /// IL output is not supported.
+    /// </summary>
+    public async Task<Node?> GetNodeAtPosition(AssemblyFileIdentifier assemblyFile, EntityHandle handle,
+        string outputLanguage, int line, int character)
+    {
+        if (handle.IsNil || outputLanguage == LanguageName.IL || handle.Kind is not (HandleKind.TypeDefinition
+                or HandleKind.FieldDefinition or HandleKind.MethodDefinition or HandleKind.PropertyDefinition
+                or HandleKind.EventDefinition))
+        {
+            return null;
+        }
+
+        var decompiler = await CreateDecompiler(assemblyFile, outputLanguage);
+        if (decompiler is null)
+        {
+            return null;
+        }
+
+        var module = decompiler.TypeSystem.MainModule;
+        SyntaxTree? syntaxTree = handle.Kind == HandleKind.TypeDefinition &&
+            module.GetDefinition((TypeDefinitionHandle) handle) is { DeclaringType: null }
+            ? decompiler.DecompileTypes([(TypeDefinitionHandle) handle])
+            : decompiler.Decompile(handle);
+        if (syntaxTree is null)
+        {
+            return null;
+        }
+
+        // Render exactly like GetNodePositions does, so that each node's position in the
+        // output text is recorded in the AST.
+        var settings = ilspyBackendSettings.CreateDecompilerSettings(outputLanguage);
+        var writer = new StringWriter();
+        var tokenWriter = TokenWriter.CreateWriterThatSetsLocationsInAST(writer,
+            settings.CSharpFormattingOptions.IndentationString);
+        syntaxTree.AcceptVisitor(new CSharpOutputVisitor(tokenWriter, settings.CSharpFormattingOptions));
+
+        // AST locations are one-based; the request carries zero-based positions.
+        var location = new TextLocation(line + 1, character + 1);
+        var node = syntaxTree.DescendantNodes()
+            .Where(n => n.StartLocation <= location && location <= n.EndLocation)
+            .OrderBy(n => n.EndLocation.Line - n.StartLocation.Line)
+            .ThenBy(n => n.EndLocation.Column - n.StartLocation.Column)
+            .FirstOrDefault();
+
+        // Walk up from the innermost node, but stop at the enclosing entity declaration so that
+        // references resolve while the node's own declaration does not.
+        while (node is not null && node is not EntityDeclaration)
+        {
+            if (node.GetSymbol() is IEntity entity
+                and (ITypeDefinition or IMethod or IField or IProperty or IEvent)
+                && !entity.MetadataToken.IsNil
+                && entity.MetadataToken != handle)
+            {
+                return CreateNodeFromEntity(entity);
+            }
+
+            node = node.Parent;
+        }
+
+        return null;
+    }
+
+    private static Node? CreateNodeFromEntity(IEntity entity)
+    {
+        var assemblyFileIdentifier = entity.ParentModule?.MetadataFile?.GetAssemblyFileIdentifier();
+        if (assemblyFileIdentifier is null)
+        {
+            return null;
+        }
+
+        string name = entity is IMethod method ? method.MethodToString(false, false, false) : entity.Name;
+        return new Node
+        {
+            Metadata = new NodeMetadata
+            {
+                AssemblyPath = assemblyFileIdentifier.File,
+                BundledAssemblyName = assemblyFileIdentifier.BundledAssemblyFile,
+                Type = NodeTypeHelper.GetNodeTypeFromEntity(entity),
+                Name = name,
+                SymbolToken = MetadataTokens.GetToken(entity.MetadataToken),
+                ParentSymbolToken = entity.DeclaringTypeDefinition is not null
+                    ? MetadataTokens.GetToken(entity.DeclaringTypeDefinition.MetadataToken)
+                    : 0,
+                AvailableCommands = AvailableNodeCommands.Decompile | AvailableNodeCommands.Analyze
+            },
+            DisplayName = name,
+            Description = "",
+            MayHaveChildren = entity is ITypeDefinition,
+            SymbolModifiers = NodeTypeHelper.GetSymbolModifiers(entity),
+            Flags = NodeFlagsHelper.GetNodeFlags(entity)
+        };
     }
 
     public async Task<IEntity?> GetEntityFromHandle(AssemblyFileIdentifier assemblyFile, EntityHandle handle)

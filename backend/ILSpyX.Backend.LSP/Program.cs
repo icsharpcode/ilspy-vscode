@@ -44,6 +44,7 @@ class Program
                 .WithHandler<ExportNodeHandler>()
                 .WithHandler<GetNodesHandler>()
                 .WithHandler<GetNodePositionsHandler>()
+                .WithHandler<GetNodeAtPositionHandler>()
                 .WithHandler<ResolveNodePathHandler>()
                 .WithHandler<RemoveAssemblyHandler>()
                 .WithHandler<SearchHandler>()

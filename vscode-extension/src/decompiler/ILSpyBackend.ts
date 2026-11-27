@@ -38,6 +38,11 @@ import {
   GetNodePositionsResponse,
 } from "../protocol/getNodePositions";
 import {
+  GetNodeAtPositionParams,
+  GetNodeAtPositionRequest,
+  GetNodeAtPositionResponse,
+} from "../protocol/getNodeAtPosition";
+import {
   InitWithAssembliesParams,
   InitWithAssembliesRequest,
   InitWithAssembliesResponse,
@@ -103,6 +108,12 @@ export default class ILSpyBackend implements IILSpyBackend {
     params: GetNodePositionsParams,
   ): Promise<GetNodePositionsResponse | null> {
     return this.languageClient.sendRequest(GetNodePositionsRequest.type, params);
+  }
+
+  public sendGetNodeAtPosition(
+    params: GetNodeAtPositionParams,
+  ): Promise<GetNodeAtPositionResponse | null> {
+    return this.languageClient.sendRequest(GetNodeAtPositionRequest.type, params);
   }
 
   public sendResolveNodePath(

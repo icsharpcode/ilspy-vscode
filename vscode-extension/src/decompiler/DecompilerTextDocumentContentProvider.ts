@@ -9,6 +9,7 @@ import IILSpyBackend from "./IILSpyBackend";
 import { ILSPY_URI_SCHEME, uriToNode } from "./nodeUri";
 import { LanguageName, NodeMetadata } from "../extension-types";
 import { executeILSpyCommand } from "../commands/commandUtils";
+import { languageInfos } from "./languageInfos";
 
 export class DecompilerTextDocumentContentProvider
   implements vscode.TextDocumentContentProvider
@@ -75,4 +76,23 @@ export function registerDecompilerTextDocumentContentProvider(
     ILSPY_URI_SCHEME,
     new DecompilerTextDocumentContentProvider(ilspyBackend)
   );
+}
+
+/**
+ * Assigns the proper language mode to decompiled documents when they are opened, so that
+ * documents opened by navigating to a definition (instead of via the decompile command)
+ * still get syntax highlighting.
+ */
+export function registerDecompiledDocumentLanguageAssigner(
+  contentProvider: DecompilerTextDocumentContentProvider
+) {
+  return vscode.workspace.onDidOpenTextDocument((document) => {
+    if (document.uri.scheme === ILSPY_URI_SCHEME) {
+      const language = contentProvider.getDocumentOutputLanguage(document.uri);
+      void vscode.languages.setTextDocumentLanguage(
+        document,
+        languageInfos[language].vsLanguageMode
+      );
+    }
+  });
 }

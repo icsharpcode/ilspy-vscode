@@ -16,7 +16,7 @@ public class AssemblyNodeProvider(
 {
     public Task<DecompileResult> Decompile(NodeMetadata nodeMetadata, string outputLanguage)
     {
-        return decompilerBackend.GetCode(
+        return decompilerBackend.GetCodeWithSymbolReferences(
             nodeMetadata.GetAssemblyFileIdentifier(), EntityHandle.AssemblyDefinition, outputLanguage);
     }
 

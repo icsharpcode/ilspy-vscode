@@ -49,6 +49,7 @@ import {
   Node,
   NodeMetadata,
   NodeType,
+  SymbolReference,
 } from "../extension-types";
 import {
   DecompiledDefinitionProvider,
@@ -185,7 +186,7 @@ describe("DecompiledDefinitionProvider", () => {
 
     const provider = new DecompiledDefinitionProvider(
       backend,
-      () => LanguageName.CSharpLatest,
+      () => LanguageName.CSharp_14,
     );
     const document = createDocument(sourceNode);
     const position = new vscode.Position(7, 12);
@@ -198,7 +199,7 @@ describe("DecompiledDefinitionProvider", () => {
 
     expect(backend.sendGetNodeAtPosition).toHaveBeenCalledWith({
       nodeMetadata: expect.objectContaining({ symbolToken: 123 }),
-      outputLanguage: LanguageName.CSharpLatest,
+      outputLanguage: LanguageName.CSharp_14,
       line: 7,
       character: 12,
     });
@@ -222,7 +223,7 @@ describe("DecompiledDefinitionProvider", () => {
 
     const provider = new DecompiledDefinitionProvider(
       backend,
-      () => LanguageName.CSharpLatest,
+      () => LanguageName.CSharp_14,
     );
 
     const definition = await provider.provideDefinition(
@@ -239,7 +240,7 @@ describe("DecompiledDefinitionProvider", () => {
     const backend = createBackend();
     const provider = new DecompiledDefinitionProvider(
       backend,
-      () => LanguageName.CSharpLatest,
+      () => LanguageName.CSharp_14,
     );
     const document = {
       uri: { scheme: "file" },
@@ -264,7 +265,7 @@ describe("DecompiledDefinitionProvider", () => {
 
     const provider = new DecompiledDefinitionProvider(
       backend,
-      () => LanguageName.CSharpLatest,
+      () => LanguageName.CSharp_14,
     );
 
     await provider.provideDefinition(
@@ -276,6 +277,109 @@ describe("DecompiledDefinitionProvider", () => {
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
       "ilspy.refreshAssemblyList",
     );
+  });
+
+  it("resolves from cached symbol references without a backend round-trip", async () => {
+    const backend = createBackend();
+    const sourceNode = createNode();
+    const cachedReference: SymbolReference = {
+      startLine: 7,
+      startCharacter: 10,
+      endLine: 7,
+      endCharacter: 17,
+      target: createNodeMetadata({
+        name: "_ProgId",
+        type: NodeType.Field,
+        symbolToken: 300,
+        parentSymbolToken: 123,
+      }),
+    };
+
+    const provider = new DecompiledDefinitionProvider(
+      backend,
+      () => LanguageName.CSharp_14,
+      () => [cachedReference],
+    );
+
+    const definition = await provider.provideDefinition(
+      createDocument(sourceNode),
+      new vscode.Position(7, 12),
+      { isCancellationRequested: false } as CancellationToken,
+    );
+
+    expect(backend.sendGetNodeAtPosition).not.toHaveBeenCalled();
+    expect(definition).toBeDefined();
+    const location = definition as vscode.Location;
+    expect(location.uri.scheme).toBe(ILSPY_URI_SCHEME);
+    expect(location.uri.query).toContain("300");
+  });
+
+  it("prefers the innermost of overlapping cached references", async () => {
+    const backend = createBackend();
+    const outer: SymbolReference = {
+      startLine: 7,
+      startCharacter: 4,
+      endLine: 7,
+      endCharacter: 30,
+      target: createNodeMetadata({ name: "Outer", symbolToken: 400 }),
+    };
+    const inner: SymbolReference = {
+      startLine: 7,
+      startCharacter: 10,
+      endLine: 7,
+      endCharacter: 17,
+      target: createNodeMetadata({ name: "Inner", symbolToken: 401 }),
+    };
+
+    const provider = new DecompiledDefinitionProvider(
+      backend,
+      () => LanguageName.CSharp_14,
+      () => [outer, inner],
+    );
+
+    const definition = await provider.provideDefinition(
+      createDocument(createNode()),
+      new vscode.Position(7, 12),
+      { isCancellationRequested: false } as CancellationToken,
+    );
+
+    expect(backend.sendGetNodeAtPosition).not.toHaveBeenCalled();
+    expect((definition as vscode.Location).uri.query).toContain("401");
+  });
+
+  it("falls back to the backend when no cached reference covers the position", async () => {
+    const backend = createBackend();
+    const targetNode = createNode({
+      metadata: createNodeMetadata({ name: "_ProgId", symbolToken: 300 }),
+    });
+    vi.mocked(backend.sendGetNodeAtPosition).mockResolvedValue({
+      node: targetNode,
+      shouldUpdateAssemblyList: false,
+    });
+    const cachedReference: SymbolReference = {
+      startLine: 1,
+      startCharacter: 0,
+      endLine: 1,
+      endCharacter: 5,
+      target: createNodeMetadata({ name: "Other", symbolToken: 500 }),
+    };
+
+    const provider = new DecompiledDefinitionProvider(
+      backend,
+      () => LanguageName.CSharp_14,
+      () => [cachedReference],
+    );
+
+    const definition = await provider.provideDefinition(
+      createDocument(createNode()),
+      new vscode.Position(7, 12),
+      { isCancellationRequested: false } as CancellationToken,
+    );
+
+    expect(backend.sendGetNodeAtPosition).toHaveBeenCalledWith(
+      expect.objectContaining({ line: 7, character: 12 }),
+    );
+    expect((definition as vscode.Location).uri.query).toContain("300");
   });
 
   it("registers a definition provider for the ilspy scheme", () => {

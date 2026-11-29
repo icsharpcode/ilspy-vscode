@@ -2,6 +2,7 @@ using ILSpyX.Backend.Decompiler;
 using ILSpyX.Backend.LSP.Handlers;
 using ILSpyX.Backend.LSP.Protocol;
 using ILSpyX.Backend.Model;
+using ILSpyX.Backend.TreeProviders;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection.Metadata.Ecma335;
 using Xunit;
@@ -200,6 +201,44 @@ public class LSPMessageHandlerTests
             Assert.True(position.EndLine < lines.Length);
             Assert.True(position.EndLine >= position.StartLine);
         }
+    }
+
+    [Fact]
+    public async Task DecompileNodeIncludesSymbolReferences()
+    {
+        var services = TestHelper.CreateTestServices();
+        var decompilerBackend = services.GetRequiredService<DecompilerBackend>();
+        var handler = new DecompileNodeHandler(decompilerBackend,
+            services.GetRequiredService<TreeNodeProviders>());
+
+        await decompilerBackend.AddAssemblyAsync(TestHelper.AssemblyPath);
+
+        var assemblyFile = new AssemblyFileIdentifier(TestHelper.AssemblyPath);
+        var typeToken = (await decompilerBackend.ListTypes(assemblyFile, "TestAssembly"))
+            .Where(memberData => memberData.Name == "SomeClass")
+            .Select(memberData => memberData.Token)
+            .FirstOrDefault();
+        Assert.NotEqual(0, typeToken);
+
+        var response = await handler.Handle(
+            new DecompileNodeRequest(
+                new NodeMetadata
+                {
+                    AssemblyPath = TestHelper.AssemblyPath,
+                    Type = NodeType.Class,
+                    Name = "SomeClass",
+                    SymbolToken = typeToken
+                },
+                LanguageName.CSharpLatest),
+            CancellationToken.None);
+
+        Assert.False(response.IsError);
+        Assert.NotNull(response.DecompiledCode);
+        Assert.NotNull(response.SymbolReferences);
+        Assert.NotEmpty(response.SymbolReferences);
+        // The "_ProgId" field usage is covered by a reference to the field node.
+        Assert.Contains(response.SymbolReferences, r =>
+            r.Target.Type == NodeType.Field && r.Target.Name == "_ProgId");
     }
 
     [Fact]

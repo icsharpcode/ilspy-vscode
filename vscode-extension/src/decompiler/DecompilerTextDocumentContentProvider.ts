@@ -7,9 +7,10 @@ import * as vscode from "vscode";
 import { getDefaultOutputLanguage } from "./settings";
 import IILSpyBackend from "./IILSpyBackend";
 import { ILSPY_URI_SCHEME, uriToNode } from "./nodeUri";
-import { LanguageName, NodeMetadata } from "../extension-types";
+import { LanguageName, NodeMetadata, SymbolReference } from "../extension-types";
 import { executeILSpyCommand } from "../commands/commandUtils";
 import { languageInfos } from "./languageInfos";
+import DecompileResponse from "../protocol/DecompileResponse";
 
 export class DecompilerTextDocumentContentProvider
   implements vscode.TextDocumentContentProvider
@@ -18,6 +19,9 @@ export class DecompilerTextDocumentContentProvider
   onDidChange = this.onDidChangeEmitter.event;
 
   private documentLanguages: { [url: string]: LanguageName } = {};
+  private documentSymbolReferences: {
+    [url: string]: { language: LanguageName; references?: SymbolReference[] };
+  } = {};
 
   constructor(private backend: IILSpyBackend) {}
 
@@ -30,11 +34,16 @@ export class DecompilerTextDocumentContentProvider
       if (!nodeMetadata) {
         return "// Invalid URI";
       }
-      const code = await this.getCodeFromNode(
+      const language = this.getDocumentOutputLanguage(uri);
+      const decompileResponse = await this.getCodeFromNode(
         nodeMetadata,
-        this.getDocumentOutputLanguage(uri)
+        language
       );
-      return code ?? "// No code available";
+      this.documentSymbolReferences[uri.toString()] = {
+        language,
+        references: decompileResponse?.symbolReferences,
+      };
+      return decompileResponse?.decompiledCode ?? "// No code available";
     }
 
     return "";
@@ -43,7 +52,7 @@ export class DecompilerTextDocumentContentProvider
   private async getCodeFromNode(
     nodeMetadata: NodeMetadata,
     outputLanguage: string
-  ): Promise<string | undefined> {
+  ): Promise<DecompileResponse | undefined> {
     const decompileResponse = await this.backend.sendDecompileNode({
       nodeMetadata,
       outputLanguage,
@@ -53,11 +62,12 @@ export class DecompilerTextDocumentContentProvider
       await executeILSpyCommand("ilspy.refreshAssemblyList");
     }
 
-    return decompileResponse?.decompiledCode;
+    return decompileResponse ?? undefined;
   }
 
   setDocumentOutputLanguage(uri: vscode.Uri, language: LanguageName) {
     this.documentLanguages[uri.toString()] = language;
+    delete this.documentSymbolReferences[uri.toString()];
     this.onDidChangeEmitter.fire(uri);
   }
 
@@ -66,6 +76,24 @@ export class DecompilerTextDocumentContentProvider
       return getDefaultOutputLanguage();
     }
     return this.documentLanguages[uri.toString()] ?? getDefaultOutputLanguage();
+  }
+
+  getDocumentSymbolReferences(
+    uri: vscode.Uri | undefined
+  ): SymbolReference[] | undefined {
+    if (uri === undefined) {
+      return undefined;
+    }
+    const cached = this.documentSymbolReferences[uri.toString()];
+    // Only use the cache if the document has not been re-rendered in another language.
+    if (cached && cached.language === this.getDocumentOutputLanguage(uri)) {
+      return cached.references;
+    }
+    return undefined;
+  }
+
+  clearDocumentSymbolReferences(uri: vscode.Uri) {
+    delete this.documentSymbolReferences[uri.toString()];
   }
 }
 

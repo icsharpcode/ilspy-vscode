@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let openDocumentCallback: ((document: unknown) => void) | undefined;
 
 vi.mock("vscode", () => {
+  class EventEmitter {
+    event = vi.fn();
+    fire = vi.fn();
+  }
+
   return {
+    EventEmitter,
     commands: {
       executeCommand: vi.fn(),
     },
@@ -24,6 +30,9 @@ vi.mock("vscode", () => {
           fsPath,
           scheme: "file",
           query: "",
+          toString() {
+            return `${this.scheme}://${this.fsPath}?${this.query}`;
+          },
           with(opts: Record<string, unknown>) {
             return Object.assign(uri, opts);
           },
@@ -36,9 +45,17 @@ vi.mock("vscode", () => {
 
 import * as vscode from "vscode";
 import { languageInfos, LATEST_OUTPUT_LANGUAGE } from "./languageInfos";
-import { registerDecompiledDocumentLanguageAssigner } from "./DecompilerTextDocumentContentProvider";
+import {
+  DecompilerTextDocumentContentProvider,
+  registerDecompiledDocumentLanguageAssigner,
+} from "./DecompilerTextDocumentContentProvider";
 import { ILSPY_URI_SCHEME, nodeDataToUri } from "./nodeUri";
-import { AvailableNodeCommands, NodeType } from "../extension-types";
+import {
+  AvailableNodeCommands,
+  LanguageName,
+  NodeType,
+  SymbolReference,
+} from "../extension-types";
 
 describe("registerDecompiledDocumentLanguageAssigner", () => {
   beforeEach(() => {
@@ -90,5 +107,90 @@ describe("registerDecompiledDocumentLanguageAssigner", () => {
     openDocumentCallback!({ uri: { scheme: "file", fsPath: "/tmp/f.cs" } });
 
     expect(vscode.languages.setTextDocumentLanguage).not.toHaveBeenCalled();
+  });
+});
+
+describe("DecompilerTextDocumentContentProvider symbol reference cache", () => {
+  const node = {
+    metadata: {
+      assemblyPath: "/tmp/MyAssembly.dll",
+      type: NodeType.Class,
+      name: "MyType",
+      symbolToken: 123,
+      parentSymbolToken: 45,
+      availableCommands: AvailableNodeCommands.Decompile,
+    },
+    displayName: "MyType",
+    description: "",
+    mayHaveChildren: true,
+    modifiers: 0,
+    flags: 0,
+  };
+  const references: SymbolReference[] = [
+    {
+      startLine: 2,
+      startCharacter: 4,
+      endLine: 2,
+      endCharacter: 10,
+      target: {
+        assemblyPath: "/tmp/MyAssembly.dll",
+        type: NodeType.Field,
+        name: "_field",
+        symbolToken: 300,
+        parentSymbolToken: 123,
+        availableCommands: AvailableNodeCommands.Decompile,
+      },
+    },
+  ];
+
+  function createProvider() {
+    const backend = {
+      sendDecompileNode: vi.fn(async () => ({
+        decompiledCode: "class MyType {}",
+        isError: false,
+        shouldUpdateAssemblyList: false,
+        symbolReferences: references,
+      })),
+    };
+    return new DecompilerTextDocumentContentProvider(backend as never);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("caches the symbol references delivered with the decompiled code", async () => {
+    const provider = createProvider();
+    const uri = nodeDataToUri(node);
+
+    const code = await provider.provideTextDocumentContent(
+      uri as never,
+      {} as never,
+    );
+
+    expect(code).toBe("class MyType {}");
+    expect(provider.getDocumentSymbolReferences(uri as never)).toEqual(
+      references,
+    );
+  });
+
+  it("invalidates the cached references when the output language changes", async () => {
+    const provider = createProvider();
+    const uri = nodeDataToUri(node);
+    await provider.provideTextDocumentContent(uri as never, {} as never);
+
+    provider.setDocumentOutputLanguage(uri as never, LanguageName.IL);
+
+    expect(provider.getDocumentSymbolReferences(uri as never)).toBeUndefined();
+  });
+
+  it("clears the cached references on demand", async () => {
+    const provider = createProvider();
+    const uri = nodeDataToUri(node);
+    await provider.provideTextDocumentContent(uri as never, {} as never);
+
+    provider.clearDocumentSymbolReferences(uri as never);
+
+    expect(provider.getDocumentSymbolReferences(uri as never)).toBeUndefined();
   });
 });

@@ -163,6 +163,96 @@ public class DecompilerBackend(
     }
 
     /// <summary>
+    /// Like <see cref="GetCode"/>, but for C# output additionally returns all symbol references
+    /// in the decompiled code along with their ranges. The ranges are recorded by the same render
+    /// pass that produces the returned code, so they are consistent with it by construction.
+    /// IL output and assembly-level code carry no references.
+    /// </summary>
+    public async Task<DecompileResult> GetCodeWithSymbolReferences(AssemblyFileIdentifier assemblyFile,
+        EntityHandle handle, string outputLanguage)
+    {
+        if (outputLanguage == LanguageName.IL || handle.Kind == HandleKind.AssemblyDefinition || handle.IsNil)
+        {
+            return await GetCode(assemblyFile, handle, outputLanguage);
+        }
+
+        var result = await DecompileToSyntaxTreeWithCode(assemblyFile, handle, outputLanguage);
+        if (result is null)
+        {
+            return DecompileResult.WithCode(string.Empty);
+        }
+
+        var (syntaxTree, code) = result.Value;
+        return DecompileResult.WithCode(code, GetSymbolReferences(syntaxTree, handle));
+    }
+
+    /// <summary>
+    /// Decompiles the given entity and renders it exactly like DecompileTypesAsString/DecompileAsString,
+    /// but with a token writer that records each node's position in the output text.
+    /// </summary>
+    private async Task<(SyntaxTree Tree, string Code)?> DecompileToSyntaxTreeWithCode(
+        AssemblyFileIdentifier assemblyFile, EntityHandle handle, string outputLanguage)
+    {
+        var decompiler = await CreateDecompiler(assemblyFile, outputLanguage);
+        if (decompiler is null)
+        {
+            return null;
+        }
+
+        var module = decompiler.TypeSystem.MainModule;
+        SyntaxTree? syntaxTree = handle.Kind == HandleKind.TypeDefinition &&
+            module.GetDefinition((TypeDefinitionHandle) handle) is { DeclaringType: null }
+            ? decompiler.DecompileTypes([(TypeDefinitionHandle) handle])
+            : decompiler.Decompile(handle);
+        if (syntaxTree is null)
+        {
+            return null;
+        }
+
+        var settings = ilspyBackendSettings.CreateDecompilerSettings(outputLanguage);
+        var writer = new StringWriter();
+        var tokenWriter = TokenWriter.CreateWriterThatSetsLocationsInAST(writer,
+            settings.CSharpFormattingOptions.IndentationString);
+        syntaxTree.AcceptVisitor(new CSharpOutputVisitor(tokenWriter, settings.CSharpFormattingOptions));
+
+        return (syntaxTree, writer.ToString());
+    }
+
+    private static IEnumerable<SymbolReference> GetSymbolReferences(SyntaxTree syntaxTree, EntityHandle handle)
+    {
+        var seen = new HashSet<SymbolReference>();
+        foreach (var node in syntaxTree.DescendantNodes())
+        {
+            if (node.GetSymbol() is not IEntity entity
+                || entity is not (ITypeDefinition or IMethod or IField or IProperty or IEvent)
+                || entity.MetadataToken.IsNil
+                || entity.MetadataToken == handle)
+            {
+                continue;
+            }
+
+            var target = CreateNodeFromEntity(entity)?.Metadata;
+            if (target is null)
+            {
+                continue;
+            }
+
+            // Several nested AST nodes (e.g. an invocation, its member reference and identifier)
+            // often carry the same symbol over the same range - report each distinct one only once.
+            var reference = new SymbolReference(
+                node.StartLocation.Line - 1,
+                node.StartLocation.Column - 1,
+                node.EndLocation.Line - 1,
+                node.EndLocation.Column - 1,
+                target);
+            if (seen.Add(reference))
+            {
+                yield return reference;
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets the positions of the child entity declarations within the decompiled code of the given node.
     /// Only type definitions have child declarations in their decompiled code; for any other node,
     /// a single position for the node itself at the start of the decompiled code is returned.
@@ -260,29 +350,13 @@ public class DecompilerBackend(
             return null;
         }
 
-        var decompiler = await CreateDecompiler(assemblyFile, outputLanguage);
-        if (decompiler is null)
+        var decompiled = await DecompileToSyntaxTreeWithCode(assemblyFile, handle, outputLanguage);
+        if (decompiled is null)
         {
             return null;
         }
 
-        var module = decompiler.TypeSystem.MainModule;
-        SyntaxTree? syntaxTree = handle.Kind == HandleKind.TypeDefinition &&
-            module.GetDefinition((TypeDefinitionHandle) handle) is { DeclaringType: null }
-            ? decompiler.DecompileTypes([(TypeDefinitionHandle) handle])
-            : decompiler.Decompile(handle);
-        if (syntaxTree is null)
-        {
-            return null;
-        }
-
-        // Render exactly like GetNodePositions does, so that each node's position in the
-        // output text is recorded in the AST.
-        var settings = ilspyBackendSettings.CreateDecompilerSettings(outputLanguage);
-        var writer = new StringWriter();
-        var tokenWriter = TokenWriter.CreateWriterThatSetsLocationsInAST(writer,
-            settings.CSharpFormattingOptions.IndentationString);
-        syntaxTree.AcceptVisitor(new CSharpOutputVisitor(tokenWriter, settings.CSharpFormattingOptions));
+        var syntaxTree = decompiled.Value.Tree;
 
         // AST locations are one-based; the request carries zero-based positions.
         var location = new TextLocation(line + 1, character + 1);

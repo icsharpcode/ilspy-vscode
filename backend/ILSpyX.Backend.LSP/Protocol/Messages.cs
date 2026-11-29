@@ -49,12 +49,13 @@ namespace ILSpyX.Backend.LSP.Protocol
         string? DecompiledCode,
         bool IsError,
         string? ErrorMessage,
-        bool ShouldUpdateAssemblyList
+        bool ShouldUpdateAssemblyList,
+        IEnumerable<SymbolReference>? SymbolReferences = null
     )
     {
         public DecompileResponse(DecompileResult decompileResult, bool shouldUpdateAssemblyList) :
             this(decompileResult.DecompiledCode, decompileResult.IsError, decompileResult.ErrorMessage,
-                shouldUpdateAssemblyList)
+                shouldUpdateAssemblyList, decompileResult.SymbolReferences)
         { }
     }
 

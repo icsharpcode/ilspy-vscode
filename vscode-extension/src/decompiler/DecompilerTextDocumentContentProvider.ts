@@ -78,18 +78,36 @@ export class DecompilerTextDocumentContentProvider
     return this.documentLanguages[uri.toString()] ?? getDefaultOutputLanguage();
   }
 
-  getDocumentSymbolReferences(
+  /**
+   * Returns the symbol references for the given decompiled document. Served from the cache
+   * populated in provideTextDocumentContent; on a cache miss (e.g. the document content was
+   * loaded before references were available) the references are fetched once and cached,
+   * without re-rendering the document.
+   */
+  async getDocumentSymbolReferences(
     uri: vscode.Uri | undefined
-  ): SymbolReference[] | undefined {
+  ): Promise<SymbolReference[] | undefined> {
     if (uri === undefined) {
       return undefined;
     }
-    const cached = this.documentSymbolReferences[uri.toString()];
+    const key = uri.toString();
+    const language = this.getDocumentOutputLanguage(uri);
+    const cached = this.documentSymbolReferences[key];
     // Only use the cache if the document has not been re-rendered in another language.
-    if (cached && cached.language === this.getDocumentOutputLanguage(uri)) {
+    if (cached && cached.language === language) {
       return cached.references;
     }
-    return undefined;
+
+    const nodeMetadata = uriToNode(uri);
+    if (!nodeMetadata) {
+      return undefined;
+    }
+    const decompileResponse = await this.getCodeFromNode(nodeMetadata, language);
+    this.documentSymbolReferences[key] = {
+      language,
+      references: decompileResponse?.symbolReferences,
+    };
+    return decompileResponse?.symbolReferences;
   }
 
   clearDocumentSymbolReferences(uri: vscode.Uri) {

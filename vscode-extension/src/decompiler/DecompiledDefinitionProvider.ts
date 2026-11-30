@@ -50,7 +50,8 @@ export class DecompiledDefinitionProvider implements vscode.DefinitionProvider {
   constructor(
     private getSymbolReferences: (
       uri: vscode.Uri,
-    ) => SymbolReference[] | undefined = () => undefined,
+    ) => Promise<SymbolReference[] | undefined> | SymbolReference[] | undefined = () =>
+      undefined,
   ) {}
 
   async provideDefinition(
@@ -63,7 +64,7 @@ export class DecompiledDefinitionProvider implements vscode.DefinitionProvider {
     }
 
     const reference = findSymbolReferenceAt(
-      this.getSymbolReferences(document.uri),
+      await this.getSymbolReferences(document.uri),
       position,
     );
     if (!reference) {
@@ -78,7 +79,9 @@ export class DecompiledDefinitionProvider implements vscode.DefinitionProvider {
 }
 
 export function registerDecompiledDefinitionProvider(
-  getSymbolReferences?: (uri: vscode.Uri) => SymbolReference[] | undefined,
+  getSymbolReferences?: (
+    uri: vscode.Uri,
+  ) => Promise<SymbolReference[] | undefined> | SymbolReference[] | undefined,
 ) {
   return vscode.languages.registerDefinitionProvider(
     { scheme: ILSPY_URI_SCHEME },

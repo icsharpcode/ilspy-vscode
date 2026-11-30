@@ -169,28 +169,70 @@ describe("DecompilerTextDocumentContentProvider symbol reference cache", () => {
     );
 
     expect(code).toBe("class MyType {}");
-    expect(provider.getDocumentSymbolReferences(uri as never)).toEqual(
-      references,
-    );
+    await expect(
+      provider.getDocumentSymbolReferences(uri as never),
+    ).resolves.toEqual(references);
+  });
+
+  it("serves warm cache entries without another backend call", async () => {
+    const provider = createProvider();
+    const uri = nodeDataToUri(node);
+    await provider.provideTextDocumentContent(uri as never, {} as never);
+    const backend = (provider as never as { backend: { sendDecompileNode: ReturnType<typeof vi.fn> } }).backend;
+    backend.sendDecompileNode.mockClear();
+
+    await expect(
+      provider.getDocumentSymbolReferences(uri as never),
+    ).resolves.toEqual(references);
+    expect(backend.sendDecompileNode).not.toHaveBeenCalled();
+  });
+
+  it("refetches the references on a cache miss", async () => {
+    const provider = createProvider();
+    const uri = nodeDataToUri(node);
+    // No provideTextDocumentContent call: cache starts empty.
+    const backend = (provider as never as { backend: { sendDecompileNode: ReturnType<typeof vi.fn> } }).backend;
+
+    await expect(
+      provider.getDocumentSymbolReferences(uri as never),
+    ).resolves.toEqual(references);
+    expect(backend.sendDecompileNode).toHaveBeenCalledTimes(1);
+
+    // Second lookup is served from the cache.
+    await expect(
+      provider.getDocumentSymbolReferences(uri as never),
+    ).resolves.toEqual(references);
+    expect(backend.sendDecompileNode).toHaveBeenCalledTimes(1);
   });
 
   it("invalidates the cached references when the output language changes", async () => {
     const provider = createProvider();
     const uri = nodeDataToUri(node);
     await provider.provideTextDocumentContent(uri as never, {} as never);
+    const backend = (provider as never as { backend: { sendDecompileNode: ReturnType<typeof vi.fn> } }).backend;
+    backend.sendDecompileNode.mockClear();
 
     provider.setDocumentOutputLanguage(uri as never, LanguageName.IL);
 
-    expect(provider.getDocumentSymbolReferences(uri as never)).toBeUndefined();
+    // The stale entry must not be served; references are fetched again.
+    await expect(
+      provider.getDocumentSymbolReferences(uri as never),
+    ).resolves.toEqual(references);
+    expect(backend.sendDecompileNode).toHaveBeenCalledTimes(1);
   });
 
   it("clears the cached references on demand", async () => {
     const provider = createProvider();
     const uri = nodeDataToUri(node);
     await provider.provideTextDocumentContent(uri as never, {} as never);
+    const backend = (provider as never as { backend: { sendDecompileNode: ReturnType<typeof vi.fn> } }).backend;
+    backend.sendDecompileNode.mockClear();
 
     provider.clearDocumentSymbolReferences(uri as never);
 
-    expect(provider.getDocumentSymbolReferences(uri as never)).toBeUndefined();
+    await expect(
+      provider.getDocumentSymbolReferences(uri as never),
+    ).resolves.toEqual(references);
+    expect(backend.sendDecompileNode).toHaveBeenCalledTimes(1);
   });
 });

@@ -20,10 +20,6 @@ import {
   GetNodePositionsResponse,
 } from "../protocol/getNodePositions";
 import {
-  GetNodeAtPositionParams,
-  GetNodeAtPositionResponse,
-} from "../protocol/getNodeAtPosition";
-import {
   InitWithAssembliesParams,
   InitWithAssembliesResponse,
 } from "../protocol/initWithAssemblies";
@@ -57,10 +53,6 @@ export default interface IILSpyBackend {
   sendGetNodePositions(
     params: GetNodePositionsParams,
   ): Promise<GetNodePositionsResponse | null>;
-
-  sendGetNodeAtPosition(
-    params: GetNodeAtPositionParams,
-  ): Promise<GetNodeAtPositionResponse | null>;
 
   sendResolveNodePath(
     params: ResolveNodePathParams,

@@ -102,16 +102,6 @@ namespace ILSpyX.Backend.LSP.Protocol
 
     #endregion
 
-    #region getNodeAtPosition
-
-    [Serial, Method("ilspy/getNodeAtPosition", Direction.ClientToServer)]
-    public record GetNodeAtPositionRequest(NodeMetadata NodeMetadata, string OutputLanguage, int Line, int Character)
-        : IRequest<GetNodeAtPositionResponse>;
-
-    public record GetNodeAtPositionResponse(Node? Node, bool ShouldUpdateAssemblyList);
-
-    #endregion
-
     #region resolveNodePath
 
     [Serial, Method("ilspy/resolveNodePath", Direction.ClientToServer)]

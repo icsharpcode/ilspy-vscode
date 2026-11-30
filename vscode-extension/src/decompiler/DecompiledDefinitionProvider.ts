@@ -4,11 +4,8 @@
  *-----------------------------------------------------------------------------------------------*/
 
 import * as vscode from "vscode";
-import { executeILSpyCommand } from "../commands/commandUtils";
-import { LanguageName, Node, SymbolReference } from "../extension-types";
-import IILSpyBackend from "./IILSpyBackend";
-import { ILSPY_URI_SCHEME, nodeDataToUri, uriToNode } from "./nodeUri";
-import { getDefaultOutputLanguage } from "./settings";
+import { Node, SymbolReference } from "../extension-types";
+import { ILSPY_URI_SCHEME, nodeDataToUri } from "./nodeUri";
 
 function containsPosition(
   reference: SymbolReference,
@@ -43,16 +40,14 @@ function findSymbolReferenceAt(
 }
 
 /**
- * Resolves the symbol at the cursor position in decompiled code to a definition location.
- *
- * Symbol references delivered with the decompiled code are used first, so the common case
- * needs no backend round-trip; the backend is only queried as a fallback.
+ * Resolves the symbol at the cursor position in decompiled code to a definition location,
+ * using the symbol references delivered with the decompiled code - no backend round-trip.
+ * The provider is side-effect free on purpose: VS Code also calls it for the Ctrl/Cmd+hover
+ * peek preview, so navigating (which would jump to the code on mere hover) must be left to
+ * VS Code's standard handling of the returned location - Ctrl/Cmd+Click navigates, hover peeks.
  */
 export class DecompiledDefinitionProvider implements vscode.DefinitionProvider {
   constructor(
-    private backend: IILSpyBackend,
-    private getOutputLanguage: (uri: vscode.Uri) => LanguageName = () =>
-      getDefaultOutputLanguage(),
     private getSymbolReferences: (
       uri: vscode.Uri,
     ) => SymbolReference[] | undefined = () => undefined,
@@ -63,60 +58,30 @@ export class DecompiledDefinitionProvider implements vscode.DefinitionProvider {
     position: vscode.Position,
     token: vscode.CancellationToken,
   ): Promise<vscode.Definition | undefined> {
-    if (document.uri.scheme !== ILSPY_URI_SCHEME) {
+    if (document.uri.scheme !== ILSPY_URI_SCHEME || token.isCancellationRequested) {
       return undefined;
     }
 
-    const nodeMetadata = uriToNode(document.uri);
-    if (!nodeMetadata || token.isCancellationRequested) {
-      return undefined;
-    }
-
-    const cachedReference = findSymbolReferenceAt(
+    const reference = findSymbolReferenceAt(
       this.getSymbolReferences(document.uri),
       position,
     );
-    if (cachedReference) {
-      return new vscode.Location(
-        nodeDataToUri({ metadata: cachedReference.target } as Node),
-        new vscode.Position(0, 0),
-      );
-    }
-
-    const response = await this.backend.sendGetNodeAtPosition({
-      nodeMetadata,
-      outputLanguage: this.getOutputLanguage(document.uri),
-      line: position.line,
-      character: position.character,
-    });
-    if (token.isCancellationRequested) {
+    if (!reference) {
       return undefined;
     }
 
-    if (response?.shouldUpdateAssemblyList) {
-      await executeILSpyCommand("ilspy.refreshAssemblyList");
-    }
-
-    const node = response?.node;
-    if (!node?.metadata) {
-      return undefined;
-    }
-
-    return new vscode.Location(nodeDataToUri(node), new vscode.Position(0, 0));
+    return new vscode.Location(
+      nodeDataToUri({ metadata: reference.target } as Node),
+      new vscode.Position(0, 0),
+    );
   }
 }
 
 export function registerDecompiledDefinitionProvider(
-  ilspyBackend: IILSpyBackend,
-  getOutputLanguage?: (uri: vscode.Uri) => LanguageName,
   getSymbolReferences?: (uri: vscode.Uri) => SymbolReference[] | undefined,
 ) {
   return vscode.languages.registerDefinitionProvider(
     { scheme: ILSPY_URI_SCHEME },
-    new DecompiledDefinitionProvider(
-      ilspyBackend,
-      getOutputLanguage,
-      getSymbolReferences,
-    ),
+    new DecompiledDefinitionProvider(getSymbolReferences),
   );
 }

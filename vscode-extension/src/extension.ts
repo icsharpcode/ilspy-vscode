@@ -199,10 +199,8 @@ export async function activate(
     ),
   );
   disposables.push(
-    registerDecompiledDefinitionProvider(
-      ilspyBackend,
-      (uri) => decompilerTextDocumentContentProvider.getDocumentOutputLanguage(uri),
-      (uri) => decompilerTextDocumentContentProvider.getDocumentSymbolReferences(uri),
+    registerDecompiledDefinitionProvider((uri) =>
+      decompilerTextDocumentContentProvider.getDocumentSymbolReferences(uri),
     ),
   );
   disposables.push(

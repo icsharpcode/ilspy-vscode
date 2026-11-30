@@ -14,7 +14,7 @@ vi.mock("vscode", () => {
       executeCommand: vi.fn(),
     },
     languages: {
-      setTextDocumentLanguage: vi.fn(),
+      setTextDocumentLanguage: vi.fn(async () => undefined),
     },
     workspace: {
       registerTextDocumentContentProvider: vi.fn(),
@@ -23,6 +23,7 @@ vi.mock("vscode", () => {
         return { dispose: vi.fn() };
       }),
       getConfiguration: vi.fn(() => ({ get: vi.fn() })),
+      textDocuments: [] as unknown[],
     },
     Uri: {
       file: (fsPath: string) => {
@@ -61,9 +62,10 @@ describe("registerDecompiledDocumentLanguageAssigner", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     openDocumentCallback = undefined;
+    (vscode.workspace.textDocuments as unknown[]).length = 0;
   });
 
-  it("sets the output language mode when an ilspy document is opened", () => {
+  it("sets the output language mode when an open ilspy document is opened", () => {
     const contentProvider = {
       getDocumentOutputLanguage: vi.fn(() => LATEST_OUTPUT_LANGUAGE),
     };
@@ -86,6 +88,7 @@ describe("registerDecompiledDocumentLanguageAssigner", () => {
       flags: 0,
     };
     const document = { uri: nodeDataToUri(node) };
+    (vscode.workspace.textDocuments as unknown[]).push(document);
     openDocumentCallback!(document);
 
     expect(contentProvider.getDocumentOutputLanguage).toHaveBeenCalledWith(
@@ -98,13 +101,78 @@ describe("registerDecompiledDocumentLanguageAssigner", () => {
     expect(ILSPY_URI_SCHEME).toBe("ilspy");
   });
 
+  it("skips documents that are not open (e.g. transient definition peeks)", () => {
+    const contentProvider = {
+      getDocumentOutputLanguage: vi.fn(() => LATEST_OUTPUT_LANGUAGE),
+    };
+    registerDecompiledDocumentLanguageAssigner(contentProvider as never);
+
+    // Not added to workspace.textDocuments: setTextDocumentLanguage would throw
+    // "document NOT found" for it.
+    const node = {
+      metadata: {
+        assemblyPath: "/tmp/MyAssembly.dll",
+        type: NodeType.Class,
+        name: "MyType",
+        symbolToken: 123,
+        parentSymbolToken: 45,
+        availableCommands: AvailableNodeCommands.Decompile,
+      },
+      displayName: "MyType",
+      description: "",
+      mayHaveChildren: true,
+      modifiers: 0,
+      flags: 0,
+    };
+    openDocumentCallback!({ uri: nodeDataToUri(node) });
+
+    expect(vscode.languages.setTextDocumentLanguage).not.toHaveBeenCalled();
+  });
+
+  it("swallows language-change rejections for documents closed in the meantime", async () => {
+    const contentProvider = {
+      getDocumentOutputLanguage: vi.fn(() => LATEST_OUTPUT_LANGUAGE),
+    };
+    registerDecompiledDocumentLanguageAssigner(contentProvider as never);
+
+    const node = {
+      metadata: {
+        assemblyPath: "/tmp/MyAssembly.dll",
+        type: NodeType.Class,
+        name: "MyType",
+        symbolToken: 123,
+        parentSymbolToken: 45,
+        availableCommands: AvailableNodeCommands.Decompile,
+      },
+      displayName: "MyType",
+      description: "",
+      mayHaveChildren: true,
+      modifiers: 0,
+      flags: 0,
+    };
+    const document = { uri: nodeDataToUri(node) };
+    (vscode.workspace.textDocuments as unknown[]).push(document);
+    // VS Code reports "document NOT found" when the (peek) document is already closed.
+    vi.mocked(vscode.languages.setTextDocumentLanguage).mockRejectedValueOnce(
+      new Error("document NOT found"),
+    );
+
+    openDocumentCallback!(document);
+    // Let the rejected promise settle; the handler must have attached a rejection handler.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(vscode.languages.setTextDocumentLanguage).toHaveBeenCalled();
+  });
+
   it("ignores documents with other schemes", () => {
     const contentProvider = {
       getDocumentOutputLanguage: vi.fn(() => LATEST_OUTPUT_LANGUAGE),
     };
     registerDecompiledDocumentLanguageAssigner(contentProvider as never);
 
-    openDocumentCallback!({ uri: { scheme: "file", fsPath: "/tmp/f.cs" } });
+    const document = { uri: { scheme: "file", fsPath: "/tmp/f.cs" } };
+    (vscode.workspace.textDocuments as unknown[]).push(document);
+    openDocumentCallback!(document);
 
     expect(vscode.languages.setTextDocumentLanguage).not.toHaveBeenCalled();
   });

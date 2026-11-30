@@ -133,12 +133,23 @@ export function registerDecompiledDocumentLanguageAssigner(
   contentProvider: DecompilerTextDocumentContentProvider
 ) {
   return vscode.workspace.onDidOpenTextDocument((document) => {
-    if (document.uri.scheme === ILSPY_URI_SCHEME) {
-      const language = contentProvider.getDocumentOutputLanguage(document.uri);
-      void vscode.languages.setTextDocumentLanguage(
-        document,
-        languageInfos[language].vsLanguageMode
-      );
+    if (document.uri.scheme !== ILSPY_URI_SCHEME) {
+      return;
     }
+    const openDocument = vscode.workspace.textDocuments.find(
+      (d) => d.uri.toString() === document.uri.toString(),
+    );
+    if (!openDocument) {
+      return;
+    }
+    const language = contentProvider.getDocumentOutputLanguage(
+      openDocument.uri,
+    );
+    void vscode.languages
+      .setTextDocumentLanguage(openDocument, languageInfos[language].vsLanguageMode)
+      .then(undefined, () => {
+        // The document may have been closed again before the language change was
+        // applied (e.g. a definition peek that was dismissed) - nothing to do then.
+      });
   });
 }

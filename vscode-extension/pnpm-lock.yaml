@@ -32,11 +32,11 @@ importers:
         specifier: 3.0.0
         version: 3.0.0
       terser:
-        specifier: 5.51.2
-        version: 5.51.2
+        specifier: 5.51.4
+        version: 5.51.4
       vscode-languageclient:
-        specifier: 11.0.0
-        version: 11.0.0
+        specifier: 11.0.1
+        version: 11.0.1
     devDependencies:
       '@types/chai':
         specifier: 5.2.3
@@ -85,7 +85,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@types/node@24.19.2)(vite@7.3.2(@types/node@24.19.2)(terser@5.51.2))
+        version: 5.1.0(@types/node@24.19.2)(vite@7.3.2(@types/node@24.19.2)(terser@5.51.4))
       webpack:
         specifier: 5.112.2
         version: 5.112.2(esbuild@0.27.7)(postcss@8.5.25)(webpack-cli@7.3.1)
@@ -846,11 +846,6 @@ packages:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
     peerDependencies:
       acorn: ^6.0.0 || ^7.0.0 || ^8.0.0
-
-  acorn@8.18.0:
-    resolution: {integrity: sha512-lGq+9yr1/GuAWaVYIHRjvvySG5/4VfKIvC8EWxStPdcDh/Ka7FG3twP6v4d5BkravUilhIAsG4Qj83t02LWUPQ==}
-    engines: {node: '>=0.4.0'}
-    hasBin: true
 
   acorn@8.19.0:
     resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
@@ -1863,8 +1858,8 @@ packages:
       uglify-js:
         optional: true
 
-  terser@5.51.2:
-    resolution: {integrity: sha512-bWnjSNscmuI+GJze6ZupnHP8G/cTcsJF+bXCeQknk2SHQsgbNJnLrqiH9jZ2W4STPVXH2mDKKRX3iwPhc9Cn/Q==}
+  terser@5.51.4:
+    resolution: {integrity: sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -2026,22 +2021,22 @@ packages:
       jsdom:
         optional: true
 
-  vscode-jsonrpc@10.0.0:
-    resolution: {integrity: sha512-USSfxg0vDIpTQqlQBGxF3mBARyoS8cU7LHLpbYNh6dOJt32dlskxPWB0Irrh5TllTmyf7oNLAvqDqzklbwwnpA==}
+  vscode-jsonrpc@10.0.1:
+    resolution: {integrity: sha512-fGdu32Sp4GeSQ2twML46WPMB6cFfIJ4Vdx1K5s/WPzUYdShVPCGKscYltn5hiNz748xKNJdBHgocAvuN48tLGw==}
     engines: {node: '>=14.17.0'}
 
-  vscode-languageclient@11.0.0:
-    resolution: {integrity: sha512-kVyeGLfyd1M74PbMNPfFkgRnhMYgnt6YGc5uXr/tNMzCpfZ0wFtfiqmqX1M05kkdNgV0HSozEUPvgggJbyIAYw==}
+  vscode-languageclient@11.0.1:
+    resolution: {integrity: sha512-I/1dN1AVaJfos7d7RJ0uPrK+ikUuOc7a/8uT6MdHjd/mkyXYq7Sw3csgGQpU/cZWPwcl3NsMlbKfHZV+rIRkFw==}
     engines: {vscode: ^1.91.0}
 
-  vscode-languageserver-protocol@3.18.5:
-    resolution: {integrity: sha512-FW4fBMzZ99N8xeob4py0l050wgCoRgTpEq5Xcsb9lM1bc29UKGR/wSV+4knaqFxssFHajy7OzNiKP/m3U1ZEuA==}
+  vscode-languageserver-protocol@3.18.6:
+    resolution: {integrity: sha512-Ocoa4g/vyB66ZFkIKApV8/FTjQ+EYeOVDkq/nzw9SmfX+L6Ikl5KtL5AjmSAQ7nhqfud1ojiVuy+drHdvAlgUg==}
 
   vscode-languageserver-textdocument@1.0.16:
     resolution: {integrity: sha512-qeNEuOi9a3qkqRf7Gfez2WL2VwlBTLCNekHBGO9kxPVUp9XuY15yfTJ9jwvOwKI0I2MhUUfZq95NSp+LK1CLQg==}
 
-  vscode-languageserver-types@3.18.5:
-    resolution: {integrity: sha512-kPd6+JQNz3HMJvjKlqUxERSlZHAntl/aGpsk7ImwIh0ewDKDcjgAEyVSYciPiOJD3ftbK9IrfiqUeTZLSbCizw==}
+  vscode-languageserver-types@3.18.6:
+    resolution: {integrity: sha512-DEDtik4YupS+nOg4JxqJ2H5ec/m4tTD9a5mGcBVGYkQKZQo1AIF3ZToiP8+A0kUzyhyqX5dMnPDEnhtmzts7GA==}
 
   watchpack@2.6.3:
     resolution: {integrity: sha512-s3NZy0QpTY9qGqzc0wtz4qI28z3+5qKbbAec4MV4G9N3CfgZ9wgvQRr0cl2jh/tqkWG1NWHkmVMHZpCamev5Wg==}
@@ -2663,14 +2658,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@vitest/mocker@5.1.0(vite@7.3.2(@types/node@24.19.2)(terser@5.51.2))':
+  '@vitest/mocker@5.1.0(vite@7.3.2(@types/node@24.19.2)(terser@5.51.4))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.0
       estree-walker: 3.0.3
       magic-string: 1.4.3
     optionalDependencies:
-      vite: 7.3.2(@types/node@24.19.2)(terser@5.51.2)
+      vite: 7.3.2(@types/node@24.19.2)(terser@5.51.4)
 
   '@vitest/spy@5.1.0': {}
 
@@ -2837,8 +2832,6 @@ snapshots:
   acorn-jsx@5.3.2(acorn@8.19.0):
     dependencies:
       acorn: 8.19.0
-
-  acorn@8.18.0: {}
 
   acorn@8.19.0: {}
 
@@ -3445,7 +3438,7 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       jest-worker: 27.5.1
       schema-utils: 4.8.1(webpack@5.112.2)
-      terser: 5.51.2
+      terser: 5.51.4
       webpack: 5.112.2(esbuild@0.27.7)(postcss@8.5.25)(webpack-cli@7.3.1)
     optionalDependencies:
       esbuild: 0.27.7
@@ -3760,16 +3753,16 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       jest-worker: 27.5.1
       schema-utils: 4.3.3
-      terser: 5.51.2
+      terser: 5.51.4
       webpack: 5.112.2(esbuild@0.27.7)(postcss@8.5.25)(webpack-cli@7.3.1)
     optionalDependencies:
       esbuild: 0.27.7
       postcss: 8.5.25
 
-  terser@5.51.2:
+  terser@5.51.4:
     dependencies:
       '@jridgewell/source-map': 0.3.11
-      acorn: 8.18.0
+      acorn: 8.19.0
       commander: 2.20.3
       source-map-support: 0.5.21
 
@@ -3834,7 +3827,7 @@ snapshots:
 
   version-range@4.15.0: {}
 
-  vite@7.3.2(@types/node@24.19.2)(terser@5.51.2):
+  vite@7.3.2(@types/node@24.19.2)(terser@5.51.4):
     dependencies:
       esbuild: 0.27.7
       fdir: 6.5.0(picomatch@4.0.7)
@@ -3845,12 +3838,12 @@ snapshots:
     optionalDependencies:
       '@types/node': 24.19.2
       fsevents: 2.3.3
-      terser: 5.51.2
+      terser: 5.51.4
 
-  vitest@5.1.0(@types/node@24.19.2)(vite@7.3.2(@types/node@24.19.2)(terser@5.51.2)):
+  vitest@5.1.0(@types/node@24.19.2)(vite@7.3.2(@types/node@24.19.2)(terser@5.51.4)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.0(vite@7.3.2(@types/node@24.19.2)(terser@5.51.2))
+      '@vitest/mocker': 5.1.0(vite@7.3.2(@types/node@24.19.2)(terser@5.51.4))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -3861,30 +3854,30 @@ snapshots:
       tinybench: 6.2.2
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
-      vite: 7.3.2(@types/node@24.19.2)(terser@5.51.2)
+      vite: 7.3.2(@types/node@24.19.2)(terser@5.51.4)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.19.2
     transitivePeerDependencies:
       - msw
 
-  vscode-jsonrpc@10.0.0: {}
+  vscode-jsonrpc@10.0.1: {}
 
-  vscode-languageclient@11.0.0:
+  vscode-languageclient@11.0.1:
     dependencies:
       minimatch: 10.2.6
       semver: 7.8.5
-      vscode-languageserver-protocol: 3.18.5
+      vscode-languageserver-protocol: 3.18.6
       vscode-languageserver-textdocument: 1.0.16
 
-  vscode-languageserver-protocol@3.18.5:
+  vscode-languageserver-protocol@3.18.6:
     dependencies:
-      vscode-jsonrpc: 10.0.0
-      vscode-languageserver-types: 3.18.5
+      vscode-jsonrpc: 10.0.1
+      vscode-languageserver-types: 3.18.6
 
   vscode-languageserver-textdocument@1.0.16: {}
 
-  vscode-languageserver-types@3.18.5: {}
+  vscode-languageserver-types@3.18.6: {}
 
   watchpack@2.6.3:
     dependencies:
@@ -4002,10 +3995,10 @@ time:
   mocha@12.0.3: '2026-10-01T04:37:57.410Z'
   temp-dir@3.0.0: '2022-09-26T05:28:19.727Z'
   terser-webpack-plugin@5.6.1: '2026-05-27T17:31:34.637Z'
-  terser@5.51.2: '2026-08-27T11:31:25.786Z'
+  terser@5.51.4: '2026-11-20T18:14:23.263Z'
   ts-loader@9.6.2: '2026-06-22T07:20:16.926Z'
   typescript@6.0.3: '2026-04-16T23:38:27.905Z'
   vitest@5.1.0: '2026-11-02T16:12:37.770Z'
-  vscode-languageclient@11.0.0: '2026-10-22T12:12:19.157Z'
+  vscode-languageclient@11.0.1: '2026-11-21T21:49:57.534Z'
   webpack-cli@7.3.1: '2026-10-30T19:33:42.576Z'
   webpack@5.112.2: '2026-10-23T12:18:11.101Z'

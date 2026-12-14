@@ -38,13 +38,14 @@ export function getTreeNodeCollapsibleState(
 
 export function createNodeId(node: Node) {
   const metadata = node.metadata;
-  if (metadata && metadata.symbolToken !== 0) {
+  if (metadata) {
     return [
       metadata.assemblyPath,
       metadata.bundledAssemblyName,
       metadata.type,
       metadata.symbolToken,
       metadata.parentSymbolToken,
+      metadata.name,
     ].join(":");
   }
 

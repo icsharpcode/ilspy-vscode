@@ -105,8 +105,12 @@ export class DecompiledDocumentSymbolProvider
 
     const childSymbols = childNodes.map((node) => {
       const position = positionsByToken.get(node.metadata?.symbolToken ?? 0);
+      let name = node.displayName || node.metadata?.name || node.description;
+      if (!name && node.metadata?.type === NodeType.Namespace) {
+        name = "<global>";
+      }
       return new vscode.DocumentSymbol(
-        node.displayName || node.metadata?.name || node.description,
+        name,
         node.description,
         OUTLINE_NODE_TYPES[node.metadata?.type ?? NodeType.Unknown] ??
           vscode.SymbolKind.Object,

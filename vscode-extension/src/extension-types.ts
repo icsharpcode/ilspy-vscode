@@ -75,6 +75,18 @@ export interface Node {
   flags: NodeFlags;
 }
 
+/**
+ * Zero-based range of a symbol reference within decompiled code, along with the metadata
+ * of the referenced tree node.
+ */
+export interface SymbolReference {
+  startLine: number;
+  startCharacter: number;
+  endLine: number;
+  endCharacter: number;
+  target: NodeMetadata;
+}
+
 export enum LanguageName {
   IL = "il",
   CSharp_1 = "cs-1",

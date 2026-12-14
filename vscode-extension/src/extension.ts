@@ -26,7 +26,10 @@ import {
   window,
   workspace,
 } from "vscode";
-import { DecompilerTextDocumentContentProvider } from "./decompiler/DecompilerTextDocumentContentProvider";
+import {
+  DecompilerTextDocumentContentProvider,
+  registerDecompiledDocumentLanguageAssigner,
+} from "./decompiler/DecompilerTextDocumentContentProvider";
 import {
   registerSelectOutputLanguageCommand,
   registerSelectOutputLanguageStatusBarItem,
@@ -50,9 +53,11 @@ import { registerExportDecompiledAssemblyCommand } from "./commands/exportDecomp
 import { registerExportDecompiledAssemblyToSingleFileCommand } from "./commands/exportDecompiledAssemblyToSingleFileCommand";
 import { registerLMTools } from "./lm-tools/registerLMTools";
 import { registerRevealNodeCommand } from "./commands/revealNodeCommand";
+import { registerRevealActiveDecompiledNodeInTree } from "./decompiler/revealActiveDecompiledNodeInTree";
 import { ILSpyExtensionApi } from "./extension-api";
 import { executeILSpyCommand } from "./commands/commandUtils";
 import { registerDecompiledDocumentSymbolProvider } from "./decompiler/DecompiledDocumentSymbolProvider";
+import { registerDecompiledDefinitionProvider } from "./decompiler/DecompiledDefinitionProvider";
 
 let client: LanguageClient;
 
@@ -184,9 +189,26 @@ export async function activate(
     ),
   );
   disposables.push(
+    registerDecompiledDocumentLanguageAssigner(
+      decompilerTextDocumentContentProvider,
+    ),
+  );
+  disposables.push(
     registerDecompiledDocumentSymbolProvider(ilspyBackend, (uri) =>
       decompilerTextDocumentContentProvider.getDocumentOutputLanguage(uri),
     ),
+  );
+  disposables.push(
+    registerDecompiledDefinitionProvider((uri) =>
+      decompilerTextDocumentContentProvider.getDocumentSymbolReferences(uri),
+    ),
+  );
+  disposables.push(
+    workspace.onDidCloseTextDocument((document) => {
+      decompilerTextDocumentContentProvider.clearDocumentSymbolReferences(
+        document.uri,
+      );
+    }),
   );
 
   disposables.push(
@@ -203,6 +225,9 @@ export async function activate(
   );
 
   disposables.push(registerRevealNodeCommand(decompiledTreeView));
+  disposables.push(
+    registerRevealActiveDecompiledNodeInTree(decompiledTreeView),
+  );
   disposables.push(registerReloadAssemblyCommand(decompiledTreeProvider));
   disposables.push(registerUnloadAssemblyCommand(decompiledTreeProvider));
   disposables.push(registerRefreshAssemblyListCommand(decompiledTreeProvider));

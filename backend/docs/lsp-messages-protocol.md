@@ -88,12 +88,27 @@ This document describes the custom LSP (JSON-RPC) requests used between the VS C
 - `endCharacter: number` \
   Zero-based character offset within `endLine`.
 
+### `SymbolReference`
+
+- `startLine: number` \
+  Zero-based line of the start of the reference in the decompiled code.
+- `startCharacter: number` \
+  Zero-based character offset within `startLine`.
+- `endLine: number` \
+  Zero-based line of the end of the reference in the decompiled code.
+- `endCharacter: number` \
+  Zero-based character offset within `endLine`.
+- `target: NodeMetadata` \
+  Metadata of the node the reference points to.
+
 ### `DecompileResponse`
 
 - `decompiledCode?: string`
 - `isError: boolean`
 - `errorMessage?: string`
 - `shouldUpdateAssemblyList: boolean`
+- `symbolReferences?: SymbolReference[]` \
+  Zero-based ranges of symbol references within the decompiled code, each pointing to the `NodeMetadata` of the referenced node.
 
 ### `ResolveNodePathResponse`
 

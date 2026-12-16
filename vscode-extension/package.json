@@ -345,7 +345,7 @@
 				},
 				{
 					"command": "ilspy.search",
-					"when": "ilspy.backendAvailable && ilspy.treeWithNodes"
+					"when": "ilspy.backendAvailable"
 				},
 				{
 					"command": "ilspy.decompileSelectedAssembly",

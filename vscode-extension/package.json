@@ -223,7 +223,7 @@
 			},
 			{
 				"command": "ilspy.search",
-				"title": "Search in Decompiled Assemblies",
+				"title": "Search",
 				"category": "ILSpy",
 				"icon": "$(search-view-icon)"
 			},

@@ -146,4 +146,39 @@ public class SearchBackendTests
         Assert.Equal("TestAssembly.SomeClass", node.Description);
         Assert.Equal(NodeType.Method, node.Metadata?.Type);
     }
+
+    [Fact]
+    public async Task MethodSearchResultNamesMatchTreeNodeNames()
+    {
+        // The extension builds tree item ids from NodeMetadata.Name and uses them to
+        // reveal search results in the decompiled tree, so both must agree.
+        var application = await TestHelper.CreateTestServicesWithAssembly();
+        var namespaceNodeProvider = application.GetRequiredService<NamespaceNodeProvider>();
+        var typeNodeProvider = application.GetRequiredService<TypeNodeProvider>();
+        var searchBackend = application.GetRequiredService<SearchBackend>();
+
+        var types = await namespaceNodeProvider.GetChildrenAsync(
+            new NodeMetadata
+            {
+                AssemblyPath = TestHelper.AssemblyPath, Type = NodeType.Namespace, Name = "TestAssembly"
+            });
+        var typeNode = types.First(node => node.Metadata?.Name == "SomeClass");
+        var treeMembers = await typeNodeProvider.GetChildrenAsync(typeNode.Metadata);
+
+        var searchResults = await searchBackend.Search("SomeClass", CancellationToken.None);
+        var searchMethods = searchResults.Where(node => node.Metadata?.Type == NodeType.Method).ToList();
+        Assert.NotEmpty(searchMethods);
+
+        foreach (var searchNode in searchMethods)
+        {
+            var treeNode = treeMembers.FirstOrDefault(
+                node => node.Metadata?.SymbolToken == searchNode.Metadata?.SymbolToken);
+            Assert.NotNull(treeNode);
+            Assert.Equal(treeNode.Metadata?.Name, searchNode.Metadata?.Name);
+        }
+
+        // Constructors must not use the raw IL name ".ctor"
+        var ctorNode = Assert.Single(searchMethods, node => node.DisplayName == "SomeClass.SomeClass()" && node.SymbolModifiers.HasFlag(SymbolModifiers.Public));
+        Assert.Equal("SomeClass()", ctorNode.Metadata?.Name);
+    }
 }

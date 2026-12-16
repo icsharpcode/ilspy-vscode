@@ -104,7 +104,9 @@ public class SearchBackend(SingleThreadAssemblyList assemblyList, ILSpyBackendSe
                 AssemblyPath = assemblyFileIdentifier.File,
                 BundledAssemblyName = assemblyFileIdentifier.BundledAssemblyFile,
                 Type = GetNodeType(memberSearchResult),
-                Name = memberSearchResult.Member?.Name ?? memberSearchResult.Name,
+                Name = memberSearchResult.Member is IMethod method
+                    ? method.MethodToString(false, false, false)
+                    : memberSearchResult.Member?.Name ?? memberSearchResult.Name,
                 SymbolToken = memberSearchResult.Member is not null
                     ? MetadataTokens.GetToken(memberSearchResult.Member.MetadataToken)
                     : 0,

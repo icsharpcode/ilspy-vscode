@@ -509,6 +509,42 @@ describe("DecompiledDocumentSymbolProvider", () => {
     );
   });
 
+  it("returns no symbols for node types without outline support (assembly, NuGet package, delegate)", async () => {
+    const backend = createBackend();
+    const provider = new DecompiledDocumentSymbolProvider(
+      backend,
+      () => LanguageName.CSharpLatest,
+    );
+
+    for (const type of [
+      NodeType.Assembly,
+      NodeType.NuGetPackage,
+      NodeType.Delegate,
+    ]) {
+      const document = createDocument(
+        createNode({
+          displayName: "MyAssembly.dll",
+          metadata: createNodeMetadata({
+            name: "MyAssembly.dll",
+            type,
+            symbolToken: 100,
+            parentSymbolToken: 0,
+          }),
+        }),
+      );
+
+      const symbols = await provider.provideDocumentSymbols(
+        document,
+        { isCancellationRequested: false } as CancellationToken,
+      );
+
+      expect(symbols).toEqual([]);
+    }
+
+    expect(backend.sendGetNodes).not.toHaveBeenCalled();
+    expect(backend.sendGetNodePositions).not.toHaveBeenCalled();
+  });
+
   it("returns no symbols for non-code ilspy documents", async () => {
     const backend = createBackend();
     const provider = new DecompiledDocumentSymbolProvider(

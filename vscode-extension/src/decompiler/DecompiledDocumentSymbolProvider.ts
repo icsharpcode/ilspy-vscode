@@ -11,7 +11,21 @@ import { ILSPY_URI_SCHEME, uriToNode } from "./nodeUri";
 import { NodePosition } from "../protocol/getNodePositions";
 import { getDefaultOutputLanguage } from "./settings";
 
-const OUTLINE_NODE_TYPES: Partial<Record<NodeType, vscode.SymbolKind>> = {
+// Node types whose decompiled documents support an outline
+const OUTLINE_SUPPORTED_NODE_TYPES: ReadonlySet<NodeType> = new Set([
+  NodeType.Namespace,
+  NodeType.Class,
+  NodeType.Interface,
+  NodeType.Struct,
+  NodeType.Enum,
+  NodeType.Event,
+  NodeType.Field,
+  NodeType.Method,
+  NodeType.Const,
+  NodeType.Property,
+]);
+
+const OUTLINE_CHILDREN_NODE_TYPES: Partial<Record<NodeType, vscode.SymbolKind>> = {
   [NodeType.Assembly]: vscode.SymbolKind.Module,
   [NodeType.Namespace]: vscode.SymbolKind.Namespace,
   [NodeType.Class]: vscode.SymbolKind.Class,
@@ -47,7 +61,7 @@ export class DecompiledDocumentSymbolProvider
     if (
       !nodeMetadata ||
       token.isCancellationRequested ||
-      !(nodeMetadata.type in OUTLINE_NODE_TYPES)
+      !OUTLINE_SUPPORTED_NODE_TYPES.has(nodeMetadata.type)
     ) {
       return [];
     }
@@ -100,7 +114,7 @@ export class DecompiledDocumentSymbolProvider
 
     const childNodes = (response?.nodes ?? []).filter((node) => {
       const nodeType = node.metadata?.type;
-      return nodeType !== undefined && nodeType in OUTLINE_NODE_TYPES;
+      return nodeType !== undefined && nodeType in OUTLINE_CHILDREN_NODE_TYPES;
     });
 
     const childSymbols = childNodes.map((node) => {
@@ -112,7 +126,7 @@ export class DecompiledDocumentSymbolProvider
       return new vscode.DocumentSymbol(
         name,
         node.description,
-        OUTLINE_NODE_TYPES[node.metadata?.type ?? NodeType.Unknown] ??
+        OUTLINE_CHILDREN_NODE_TYPES[node.metadata?.type ?? NodeType.Unknown] ??
           vscode.SymbolKind.Object,
         position ? toRange(position) : symbolRange,
         position ? toSelectionRange(position) : symbolRange,
@@ -131,7 +145,8 @@ export class DecompiledDocumentSymbolProvider
         new vscode.DocumentSymbol(
           nodeMetadata.name || "<global>",
           nodeMetadata.subType ?? "",
-          OUTLINE_NODE_TYPES[nodeMetadata.type] ?? vscode.SymbolKind.Object,
+          OUTLINE_CHILDREN_NODE_TYPES[nodeMetadata.type] ??
+            vscode.SymbolKind.Object,
           toRange(selfPosition),
           toSelectionRange(selfPosition),
         ),
